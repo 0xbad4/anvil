@@ -2,7 +2,7 @@ CXX      := g++
 CXXFLAGS := -std=c++23 -Wextra -Wall -I../include
 
 
-.PHONY: init clean lexer parser validator optimizer
+.PHONY: init clean lexer parser validator optimizer encoder
 
 BIN_DIR := ./bin
 
@@ -20,6 +20,9 @@ validator: init
 
 optimizer: init
 	$(CXX) $(CXXFLAGS) ./tests/optimizer.cpp -lfmt -o $(BIN_DIR)/optimizer
+
+encoder: init
+	$(CXX) $(CXXFLAGS) ./tests/encoder.cpp -lfmt -o $(BIN_DIR)/encoders
 
 all: lexer parser validator optimizer
 
