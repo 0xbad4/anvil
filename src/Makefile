@@ -24,6 +24,9 @@ optimizer: init
 encoder: init
 	$(CXX) $(CXXFLAGS) ./tests/encoder.cpp -lfmt -o $(BIN_DIR)/encoders
 
+cli: init
+	$(CXX) $(CXXFLAGS) -O3 -march=native -mtune=native -flto ./app/main.cpp -I../include -o $(BIN_DIR)/anvil
+
 all: lexer parser validator optimizer
 
 clean:
