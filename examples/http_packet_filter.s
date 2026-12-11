@@ -1,6 +1,6 @@
 ; Check Ethernet type: IPv4
 ldh     [12]
-jeq     #0x0800, check_tcp, reject
+jeq     0x0800, check_tcp, reject
 
 check_tcp:
 ; Check IP protocol: TCP
@@ -13,7 +13,7 @@ ldh     [36]
 jeq     #80, accept, reject
 
 accept:
-ret     #0xffffffff
+ret     0xffffffff
 
 reject:
 ret     #0

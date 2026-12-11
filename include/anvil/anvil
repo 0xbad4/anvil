@@ -1,3 +1,6 @@
 #pragma once
 
-// #include ""
+#include "asm/assembler.h"
+
+// fast usage
+using anvil_asm = anvil::s::Assembler;

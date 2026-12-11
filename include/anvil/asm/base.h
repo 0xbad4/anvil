@@ -1,5 +1,9 @@
 #pragma once
 
+#ifndef __ANVIL_VERSION__
+#define __ANVIL_VERSION__ "1.0.0"
+#endif
+
 #include "types.h"
 #include "detail/utils.h"
 

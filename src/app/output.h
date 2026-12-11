@@ -5,10 +5,11 @@
 #include <vector>
 
 #include "utils.h"
-#include "anvil/asm/encoder.h"
+#include "anvil/anvil"
 
 namespace anvil::cli::output
 {
+    namespace s = anvil::s;
 
     // the bpf_asm format: "N,code jt jf k,code jt jf k,..."
     inline std::string bpf_asm(const std::vector<s::sock_filter>& program) {

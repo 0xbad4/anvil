@@ -4,10 +4,11 @@
 
 #include "ansi.h"
 #include "utils.h"
-#include "anvil/asm/lexer.h"
+#include "anvil/anvil"
 
 namespace anvil::cli::diagnostics
 {
+    namespace s = anvil::s;
 
     // file:line:col: error: message, then the source line and a caret under the column
     inline void print(const s::logs_t& logs, const std::string& file, const std::string& text, bool color, bool quiet) {

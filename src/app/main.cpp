@@ -1,11 +1,7 @@
 #include <string>
 #include <vector>
 
-#include "anvil/asm/lexer.h"
-#include "anvil/asm/parser.h"
-#include "anvil/asm/validator.h"
-#include "anvil/asm/encoder.h"
-#include "anvil/asm/optimizer.h"
+#include "anvil/anvil"
 
 #include "ansi.h"
 #include "diagnostics.h"
@@ -14,10 +10,10 @@
 #include "utils.h"
 
 namespace cli = anvil::cli;
-namespace s   = anvil::s;
 
 int main(int argc, char** argv) {
     cli::options opt;
+    const std::string program_name = argv[0];
 
     switch (cli::parse_args(argc, argv, opt)) {
         case cli::parse_result::quit:
@@ -31,7 +27,7 @@ int main(int argc, char** argv) {
     }
 
     if (opt.input.empty()) {
-        cli::utils::err("anvil: no input file, try --help\n");
+        cli::utils::err(program_name + ": no input file, try --help\n");
         return 2;
     }
 
@@ -39,47 +35,26 @@ int main(int argc, char** argv) {
     std::string error;
 
     if (!cli::utils::read_text(opt.input, text, error)) {
-        cli::utils::err("anvil: " + error + "\n");
+        cli::utils::err(program_name + ": " + error + "\n");
         return 2;
     }
 
     const std::string file = opt.input == "-" ? "<stdin>" : opt.input;
     const bool color = cli::ansi::enabled(stderr);
 
-    // the lexer reports nothing for an empty source
-    if (text.empty()) {
-        cli::utils::err(file + ": error: the program is empty\n");
-        return 1;
+    anvil_asm assembler;
+    assembler.settings().so_profile = opt.profile;
+    assembler.settings().optimization = opt.level > 0 ? anvil_asm::opt_level::O1 : anvil_asm::opt_level::O0;
+    assembler.settings().warnings = !opt.quiet;
+
+    if (opt.check) {
+        assembler.settings().stop_after = anvil_asm::stage::validate;
     }
 
-    // 1. lexer
-    s::source source{text.data(), text.size()};
-    s::Lexer lexer(source);
+    assembler.assemble(text);
+    cli::diagnostics::print(assembler.logs(), file, text, color, opt.quiet);
 
-    lexer.tokenize();
-    cli::diagnostics::print(lexer.logs(), file, text, color, opt.quiet);
-
-    if (!lexer.ok()) {
-        return 1;
-    }
-
-    // 2. parser: syntax and labels
-    s::Parser parser(lexer.tokens());
-
-    parser.parse();
-    cli::diagnostics::print(parser.logs(), file, text, color, opt.quiet);
-
-    if (!parser.ok()) {
-        return 1;
-    }
-
-    // 3. validator: ranges, jumps, scratch memory and the rules of the chosen profile
-    s::Validator validator(parser.instructions(), parser.symtab(), opt.profile);
-
-    validator.validate();
-    cli::diagnostics::print(validator.logs(), file, text, color, opt.quiet);
-
-    if (!validator.ok()) {
+    if (!assembler.ok()) {
         return 1;
     }
 
@@ -87,36 +62,13 @@ int main(int argc, char** argv) {
         return 0;
     }
 
-    // 4. optimizer: works on its own copy of the program
-    s::instructions_t instructions = parser.instructions();
-    s::symtab_t       symtab       = parser.symtab();
-
-    if (opt.level > 0) {
-        s::Optimizer optimizer(instructions, symtab, s::Optimizer::level::O1);
-
-        optimizer.optimize();
-        cli::diagnostics::print(optimizer.logs(), file, text, color, opt.quiet);
-
-        if (!optimizer.ok()) {
-            return 1;
-        }
-    }
-
-    // 5. encoder
-    s::Encoder encoder(instructions, symtab);
-    const std::vector<s::sock_filter> program = encoder.encode();
-
-    cli::diagnostics::print(encoder.logs(), file, text, color, opt.quiet);
-
-    if (!encoder.ok()) {
-        return 1;
-    }
+    const std::vector<anvil::s::sock_filter>& program = assembler.program();
 
     // 6. output
     const bool to_file = !opt.output.empty();
 
     if (to_file && !cli::output::write_raw(opt.output, program, error)) {
-        cli::utils::err("anvil: " + error + "\n");
+        cli::utils::err(program_name + ": " + error + "\n");
         return 2;
     }
 

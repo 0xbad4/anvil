@@ -1,8 +1,9 @@
 CXX      := g++
 CXXFLAGS := -std=c++23 -Wextra -Wall -I../include
+DEBUGFLAGS := -O0 -g
 
 
-.PHONY: init clean lexer parser validator optimizer encoder
+.PHONY: init clean cli-debug test lexer parser validator optimizer encoder
 
 BIN_DIR := ./bin
 
@@ -25,9 +26,11 @@ encoder: init
 	$(CXX) $(CXXFLAGS) ./tests/encoder.cpp -lfmt -o $(BIN_DIR)/encoders
 
 cli: init
-	$(CXX) $(CXXFLAGS) -O3 -march=native -mtune=native -flto ./app/main.cpp -I../include -o $(BIN_DIR)/anvil
+	$(CXX) $(CXXFLAGS) $(DEBUGFLAGS) ./app/main.cpp -I../include -o $(BIN_DIR)/anvil-asm
 
-all: lexer parser validator optimizer
+test: lexer parser validator optimizer encoder
+
+all: test cli-debug
 
 clean:
 	rm -rf $(BIN_DIR)

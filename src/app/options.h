@@ -3,12 +3,12 @@
 #include <string>
 
 #include "utils.h"
-#include "anvil/asm/validator.h"
+#include "anvil/anvil"
 
 namespace anvil::cli
 {
 
-    inline constexpr const char* VERSION = "1.0.0";
+    inline constexpr const char* VERSION = __ANVIL_VERSION__;
 
     struct options {
         std::string           input;                    // file, or '-' for stdin
@@ -18,7 +18,7 @@ namespace anvil::cli
         bool                  check   = false;          // -c
         bool                  quiet   = false;          // -q
         int                   level   = 0;              // -s
-        s::profile profile = s::profile::SOCKET_FILTER; // -p
+        anvil::s::profile profile = anvil::s::profile::SOCKET_FILTER; // -p
     };
 
     enum class parse_result {
@@ -27,10 +27,10 @@ namespace anvil::cli
         fail
     };
 
-    inline void print_usage() {
-        utils::out(std::string("anvil ") + VERSION + ": classic BPF (cBPF) assembler\n" + R"(
-usage: anvil [options] <file>
-       anvil [options] -          read the program from stdin
+    inline void print_usage(const std::string& program_name) {
+        utils::out(std::string(program_name) + " " + VERSION + ": classic BPF (cBPF) assembler\n" + R"(
+usage: )" + program_name + R"( [options] <file>
+       )" + program_name + R"( [options] -          read the program from stdin
 
 output (with none of -o, -r, -h the bpf_asm format is printed: "N,code jt jf k,..."):
   -o <file>     write the program as is to <file>: raw 8 byte instructions, no header
@@ -51,7 +51,7 @@ exit status: 0 success, 1 the program has errors, 2 bad usage or a file could no
 )");
     }
 
-    inline bool parse_level(const std::string& text, int& level) {
+    inline bool parse_level(const std::string& text, int& level, const std::string& program_name) {
         std::string digits = text;
 
         // O0 and O1 are accepted as well
@@ -69,33 +69,35 @@ exit status: 0 success, 1 the program has errors, 2 bad usage or a file could no
             return true;
         }
 
-        utils::err("anvil: invalid optimization level '" + text + "', use 0 or 1\n");
+        utils::err(program_name + ": invalid optimization level '" + text + "', use 0 or 1\n");
         return false;
     }
 
-    inline bool parse_profile(const std::string& text, s::profile& profile) {
+    inline bool parse_profile(const std::string& text, anvil::s::profile& profile, const std::string& program_name) {
         if (text == "soc" || text == "socket") {
-            profile = s::profile::SOCKET_FILTER;
+            profile = anvil::s::profile::SOCKET_FILTER;
             return true;
         }
 
         if (text == "sec" || text == "seccomp") {
-            profile = s::profile::SECCOMP;
+            profile = anvil::s::profile::SECCOMP;
             return true;
         }
 
-        utils::err("anvil: invalid profile '" + text + "', use soc or sec\n");
+        utils::err(program_name + ": invalid profile '" + text + "', use soc or sec\n");
         return false;
     }
 
     inline parse_result parse_args(int argc, char** argv, options& opt) {
+        const std::string program_name = argv[0];
+
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
 
             // the value of an option that takes one
             auto value = [&](std::string& out) -> bool {
                 if (i + 1 >= argc) {
-                    utils::err("anvil: option '" + arg + "' needs a value, try --help\n");
+                    utils::err(program_name + ": option '" + arg + "' needs a value, try --help\n");
                     return false;
                 }
 
@@ -106,12 +108,12 @@ exit status: 0 success, 1 the program has errors, 2 bad usage or a file could no
             std::string text;
 
             if (arg == "--help") {
-                print_usage();
+                print_usage(program_name);
                 return parse_result::quit;
             }
 
             else if (arg == "--version") {
-                utils::out(std::string("anvil ") + VERSION + "\n");
+                utils::out(program_name + " " + VERSION + "\n");
                 return parse_result::quit;
             }
 
@@ -130,13 +132,13 @@ exit status: 0 success, 1 the program has errors, 2 bad usage or a file could no
             }
 
             else if (arg == "-s" || arg == "--opt") {
-                if (!value(text) || !parse_level(text, opt.level)) {
+                if (!value(text) || !parse_level(text, opt.level, program_name)) {
                     return parse_result::fail;
                 }
             }
 
             else if (arg == "-p" || arg == "--p" || arg == "--profile") {
-                if (!value(text) || !parse_profile(text, opt.profile)) {
+                if (!value(text) || !parse_profile(text, opt.profile, program_name)) {
                     return parse_result::fail;
                 }
             }
@@ -151,7 +153,7 @@ exit status: 0 success, 1 the program has errors, 2 bad usage or a file could no
 
             else if (arg == "-" || arg[0] != '-') {
                 if (!opt.input.empty()) {
-                    utils::err("anvil: only one input file is accepted, try --help\n");
+                    utils::err(program_name + ": only one input file is accepted, try --help\n");
                     return parse_result::fail;
                 }
 
@@ -159,7 +161,7 @@ exit status: 0 success, 1 the program has errors, 2 bad usage or a file could no
             }
 
             else {
-                utils::err("anvil: unknown option '" + arg + "', try --help\n");
+                utils::err(program_name + ": unknown option '" + arg + "', try --help\n");
                 return parse_result::fail;
             }
         }
